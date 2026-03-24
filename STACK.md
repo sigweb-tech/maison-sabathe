@@ -1,0 +1,227 @@
+# STACK.md — Maison Sabathé
+
+> Stack technique ajustée pour ce projet.
+> Basée sur le template de référence — modifications spécifiques au projet documentées.
+
+---
+
+## Stack
+
+| Rôle | Outil | Notes |
+|---|---|---|
+| Framework | Next.js 14+ App Router | TypeScript strict |
+| Style | Tailwind CSS + shadcn/ui | Mobile first |
+| Base de données | Supabase (PostgreSQL) | RLS activé |
+| ORM | Prisma | Migrations versionnées |
+| Authentification | NextAuth v5 | Admin uniquement |
+| Emails | Resend + React Email | 4 templates |
+| Stockage médias | Supabase Storage | WebP via sharp |
+| Déploiement | Vercel | Preview deployments |
+| Repo | GitHub | Protection branche main |
+
+**Stripe non utilisé** — paiement en magasin uniquement.
+**Cloudinary non utilisé** — Supabase Storage + sharp suffisants.
+**Clerk non utilisé** — NextAuth v5 plus adapté (quelques admins seulement).
+
+---
+
+## 1. Next.js 14+ App Router
+
+```bash
+npx create-next-app@latest maison-sabathe --typescript --tailwind --app
+```
+
+- App Router uniquement
+- Server Components par défaut
+- API Routes dans `/app/api/` uniquement si Server Actions insuffisants
+- Variables serveur dans `.env.local`, jamais exposées sans `NEXT_PUBLIC_`
+
+---
+
+## 2. Tailwind CSS + shadcn/ui
+
+```bash
+npx shadcn-ui@latest init
+npx shadcn-ui@latest add button input form dialog table badge switch
+```
+
+- Tailwind pour tous les styles
+- shadcn/ui pour les composants UI (modifiables dans `/components/ui/`)
+- Responsive mobile first : `sm:` `md:` `lg:`
+
+---
+
+## 3. Supabase + Prisma
+
+```bash
+npm install @prisma/client prisma
+npx prisma init
+```
+
+- Schéma complet dans `BRIEF.md` section 4
+- Soft deletes (`deleted_at`) sur toutes les entités importantes
+- RLS activé et testé sur toutes les tables
+- UUIDs/CUIDs pour les IDs exposés publiquement
+- `created_at` + `updated_at` sur toutes les tables
+- Jamais de modification manuelle en production
+
+---
+
+## 4. NextAuth v5
+
+```bash
+npm install next-auth@beta
+```
+
+- Auth admin uniquement (pas de compte client)
+- Credentials provider (email + mot de passe bcrypt)
+- Sessions JWT en cookie `httpOnly`
+- Middleware de protection sur toutes les routes `/gestion/*`
+- Rate limiting : 5 échecs → blocage 15 minutes
+- Déconnexion auto après 2h d'inactivité
+
+---
+
+## 5. Resend + React Email
+
+```bash
+npm install resend @react-email/components
+```
+
+### 4 templates à créer
+
+```
+/emails
+  commande-confirmation-client.tsx    → Email client après commande C&C
+  commande-notification-boucherie.tsx → Email boucherie après commande C&C
+  contact-confirmation-client.tsx     → Email client après formulaire contact
+  contact-notification-boucherie.tsx  → Email boucherie après formulaire contact
+```
+
+### Règles
+- Expéditeur : paramètre `email_expediteur` en base (ex: `commandes@maisonsabathe.fr`)
+- Domaine d'envoi vérifié dans Resend
+- Envoi non bloquant — erreur loggée, formulaire validé quand même
+- Objet d'email avec nom du client pour les notifications boucherie
+
+---
+
+## 6. Supabase Storage + sharp (images)
+
+```bash
+npm install sharp
+```
+
+### Pipeline upload obligatoire
+1. Réception du fichier image côté serveur
+2. Conversion WebP via sharp (qualité 82%)
+3. Nommage : `[type]-[slug]-[timestamp].webp`
+4. Upload dans Supabase Storage
+5. Stockage de l'URL dans la base de données
+
+```typescript
+// Toujours passer par ce pipeline — voir /skills/upload-image.md
+import sharp from 'sharp'
+
+const webpBuffer = await sharp(inputBuffer)
+  .webp({ quality: 82 })
+  .toBuffer()
+```
+
+### Limites Supabase Storage
+- Plan gratuit : 1 Go
+- Avec compression WebP 82% : facteur ~4-5 vs JPEG original
+- Monitoring de l'espace utilisé recommandé mensuellement
+
+---
+
+## 7. Vercel
+
+### Workflow Git
+```
+main     → Production (maisonsabathe.fr) — déploiement automatique
+dev      → Staging (preview Vercel) — validation avant merge
+feat/xxx → Preview deployment automatique sur PR
+```
+
+### Variables d'environnement (toutes dans le dashboard Vercel)
+```env
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+DATABASE_URL=
+NEXTAUTH_SECRET=
+NEXTAUTH_URL=
+RESEND_API_KEY=
+NEXT_PUBLIC_SITE_URL=
+```
+
+- Fichier `.env.example` committé avec les clés sans valeurs
+- Jamais committer `.env.local`
+
+---
+
+## 8. Sécurité — checklist
+
+### Backend
+- [ ] Validation Zod côté serveur sur tous les inputs
+- [ ] Rate limiting sur les routes publiques (formulaires, connexion admin)
+- [ ] Honeypot anti-spam sur tous les formulaires publics
+- [ ] CORS configuré
+- [ ] Headers de sécurité dans `next.config.js`
+- [ ] RLS Supabase activé et testé
+- [ ] Variables sensibles dans env vars uniquement
+- [ ] Rôle admin vérifié côté serveur à chaque requête
+
+### Frontend
+- [ ] Jamais de token en localStorage
+- [ ] Validation côté client (UX) + côté serveur (sécurité)
+- [ ] Pas de données sensibles dans les URLs
+- [ ] Pages admin exclues du crawl (noindex + hors sitemap)
+
+---
+
+## 9. Structure des dossiers
+
+```
+/
+├── app/
+│   ├── (public)/           Routes publiques du site
+│   ├── (admin)/gestion/    Routes admin protégées
+│   └── api/                API Routes (si nécessaire)
+├── components/
+│   ├── ui/                 shadcn/ui (ne pas modifier directement)
+│   ├── layout/             Header, Footer, Nav
+│   └── features/           Composants métier
+├── emails/                 Templates React Email (4 templates)
+├── lib/
+│   ├── supabase.ts
+│   ├── prisma.ts
+│   ├── resend.ts
+│   └── utils.ts
+├── prisma/
+│   ├── schema.prisma       Schéma complet dans BRIEF.md section 4
+│   └── migrations/
+├── public/                 Assets statiques
+├── skills/                 Documentation tâches récurrentes
+├── types/                  Types TypeScript globaux
+├── BRIEF.md                Cahier des charges complet
+├── CLAUDE.md               Règles permanentes pour Claude Code
+├── STACK.md                Ce fichier
+├── CONTEXT.md              Conventions et décisions
+├── BACKLOG.md              Checklist de lancement + évolutions
+├── CHANGELOG.md            Historique des modifications
+└── ANOMALIES.md            Template signalement de bugs
+```
+
+---
+
+## 10. Performance cibles
+
+- Score Lighthouse mobile > 90 (Performance, SEO, Accessibilité)
+- LCP < 2,5s
+- INP < 200ms
+- CLS < 0,1
+- Toutes les images en WebP via `next/image`
+- `priority` sur les images hero
+- Fonts via `next/font` (pas de CDN externe)
