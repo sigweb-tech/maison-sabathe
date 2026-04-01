@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useFormState, useFormStatus } from 'react-dom'
 import Image from 'next/image'
 import type { ActionState } from './actions'

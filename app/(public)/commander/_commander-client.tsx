@@ -198,8 +198,8 @@ export function CommanderClient({ items, creneaux, rgpdTexte }: Props) {
                 Paiement en boutique
               </h2>
               <p className="font-inter text-sm text-gris-chaud leading-relaxed">
-                Le règlement s'effectue directement en boutique lors du retrait de votre
-                commande. Aucun paiement en ligne n'est requis. Le prix définitif vous sera
+                Le règlement s&apos;effectue directement en boutique lors du retrait de votre
+                commande. Aucun paiement en ligne n&apos;est requis. Le prix définitif vous sera
                 communiqué par notre équipe lors du retrait.
               </p>
             </div>

@@ -1,12 +1,21 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useFormState, useFormStatus } from 'react-dom'
 import { submitContactMenu, type ContactMenuState } from './actions'
 
 const initialState: ContactMenuState = { status: 'idle' }
 
+function SubmitButton() {
+  const { pending } = useFormStatus()
+  return (
+    <button type="submit" disabled={pending} className="btn-primary w-full sm:w-auto disabled:opacity-60 disabled:cursor-not-allowed">
+      {pending ? 'Envoi en cours…' : 'Envoyer ma demande'}
+    </button>
+  )
+}
+
 export function ContactMenuForm({ confirmationTexte }: { confirmationTexte: string | null }) {
-  const [state, action, pending] = useActionState(submitContactMenu, initialState)
+  const [state, action] = useFormState(submitContactMenu, initialState)
 
   if (state.status === 'success') {
     return (
@@ -100,12 +109,7 @@ export function ContactMenuForm({ confirmationTexte }: { confirmationTexte: stri
         <p className="font-inter text-sm text-rouge-sobre">{state.message}</p>
       )}
 
-      <button
-        type="submit" disabled={pending}
-        className="btn-primary w-full sm:w-auto disabled:opacity-60 disabled:cursor-not-allowed"
-      >
-        {pending ? 'Envoi en cours…' : 'Envoyer ma demande'}
-      </button>
+      <SubmitButton />
 
     </form>
   )

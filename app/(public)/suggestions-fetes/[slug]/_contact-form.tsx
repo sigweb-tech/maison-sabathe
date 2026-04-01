@@ -1,12 +1,21 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useFormState, useFormStatus } from 'react-dom'
 import { submitContactSuggestions, type ContactSuggestionsState } from './actions'
 
 const initialState: ContactSuggestionsState = { status: 'idle' }
 
+function SubmitButton() {
+  const { pending } = useFormStatus()
+  return (
+    <button type="submit" disabled={pending} className="btn-primary w-full sm:w-auto disabled:opacity-60 disabled:cursor-not-allowed">
+      {pending ? 'Envoi en cours…' : 'Envoyer ma demande'}
+    </button>
+  )
+}
+
 export function ContactSuggestionsForm({ confirmationTexte }: { confirmationTexte: string | null }) {
-  const [state, action, pending] = useActionState(submitContactSuggestions, initialState)
+  const [state, action] = useFormState(submitContactSuggestions, initialState)
 
   if (state.status === 'success') {
     return (
@@ -100,12 +109,7 @@ export function ContactSuggestionsForm({ confirmationTexte }: { confirmationText
         <p className="font-inter text-sm text-rouge-sobre">{state.message}</p>
       )}
 
-      <button
-        type="submit" disabled={pending}
-        className="btn-primary w-full sm:w-auto disabled:opacity-60 disabled:cursor-not-allowed"
-      >
-        {pending ? 'Envoi en cours…' : 'Envoyer ma demande'}
-      </button>
+      <SubmitButton />
 
     </form>
   )
