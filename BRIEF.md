@@ -42,8 +42,7 @@ Les maquettes PowerPoint définissent le **contenu et les fonctionnalités** de 
 | Framework | Next.js 14+ App Router |
 | Style | Tailwind CSS + shadcn/ui |
 | Base de données | Supabase (PostgreSQL) |
-| ORM | Prisma |
-| Authentification admin | NextAuth v5 |
+| Authentification admin | Supabase Auth |
 | Emails | Resend + React Email |
 | Stockage médias | Supabase Storage (conversion WebP automatique via sharp) |
 | Déploiement | Vercel |
@@ -55,8 +54,10 @@ Les maquettes PowerPoint définissent le **contenu et les fonctionnalités** de 
 - TypeScript strict, pas de `any`
 - Validation avec Zod côté serveur sur tous les inputs
 - Soft deletes (`deleted_at`) sur toutes les entités importantes
-- UUIDs pour tous les IDs exposés publiquement
+- UUIDs pour tous les IDs exposés publiquement (`gen_random_uuid()`)
 - `created_at` et `updated_at` sur toutes les tables
+- **Prisma interdit** — toutes les interactions BDD via le client Supabase JS uniquement
+- Migrations via la CLI Supabase, types générés via `supabase gen types typescript`
 
 ---
 
@@ -117,251 +118,282 @@ Les maquettes PowerPoint définissent le **contenu et les fonctionnalités** de 
 
 ---
 
-## 4. Schéma de données (Prisma)
+## 4. Schéma de données (SQL Supabase)
 
-### Entités principales
+> Toutes les tables sont créées via des migrations SQL dans `/supabase/migrations/`.
+> Types TypeScript générés via `supabase gen types typescript --local > types/supabase.ts`.
+> Aucune syntaxe Prisma — SQL natif PostgreSQL uniquement.
 
-```prisma
-model Produit {
-  id               String    @id @default(cuid())
-  slug             String    @unique
-  nom              String
-  categorieId      String
-  categorie        Categorie @relation(fields: [categorieId], references: [id])
-  phraseAccroche   String?
-  description      String?
-  prixMin          Float?
-  prixMax          Float?
-  caracteristiques Json?     // [{label: string, valeur: string}]
-  informations     Json?     // [string]
-  options          Json?     // [{label, sousOptions: [{label}]}]
-  image            String?   // URL unique Supabase Storage — un produit = une seule image
-  enStock          Boolean   @default(true)
-  ordre            Int       @default(0)
-  published        Boolean   @default(true)
-  created_at       DateTime  @default(now())
-  updated_at       DateTime  @updatedAt
-  deleted_at       DateTime?
-}
+### Tables principales
 
-model Categorie {
-  id             String    @id @default(cuid())
-  slug           String    @unique
-  nom            String
-  phraseAccroche String?
-  image          String?
-  ordre          Int       @default(0)
-  produits       Produit[]
-  miseEnAvant    Boolean   @default(false)
-  created_at     DateTime  @default(now())
-  updated_at     DateTime  @updatedAt
-  deleted_at     DateTime?
-}
+```sql
+-- Activer l'extension UUID
+create extension if not exists "pgcrypto";
 
-model LotPerenne {
-  id               String    @id @default(cuid())
-  slug             String    @unique
-  nom              String
-  phraseAccroche   String?
-  description      String?
-  composition      String?
-  prixMin          Float?
-  prixMax          Float?
-  caracteristiques Json?
-  informations     Json?
-  options          Json?
-  images           Json?     // [{url: string, legende: string}] — galerie ordonnée avec légende
-  enStock          Boolean   @default(true)
-  miseEnAvant      Boolean   @default(false)
-  ordre            Int       @default(0)
-  published        Boolean   @default(true)
-  created_at       DateTime  @default(now())
-  updated_at       DateTime  @updatedAt
-  deleted_at       DateTime?
-}
+-- Types énumérés
+create type jour_flash as enum ('MARDI', 'JEUDI');
+create type statut_commande as enum ('NOUVELLE', 'CONFIRMEE', 'PRETE', 'RETIREE');
+create type type_message as enum ('TRAITEUR', 'MENU_DU_MOMENT', 'SUGGESTIONS_FETES');
 
-model LotSaison {
-  id               String    @id @default(cuid())
-  slug             String    @unique
-  nom              String
-  phraseAccroche   String?
-  description      String?
-  composition      String?
-  prixMin          Float?
-  prixMax          Float?
-  caracteristiques Json?
-  informations     Json?
-  options          Json?
-  images           Json?     // [{url: string, legende: string}] — galerie ordonnée avec légende
-  enStock          Boolean   @default(true)
-  dateDebut        DateTime?
-  dateFin          DateTime?
-  published        Boolean   @default(true)
-  created_at       DateTime  @default(now())
-  updated_at       DateTime  @updatedAt
-  deleted_at       DateTime?
-}
+-- Catégories de produits
+create table categorie (
+  id            uuid primary key default gen_random_uuid(),
+  slug          text unique not null,
+  nom           text not null,
+  phrase_accroche text,
+  image         text,
+  ordre         integer default 0,
+  mise_en_avant boolean default false,
+  published     boolean default true,
+  created_at    timestamptz default now(),
+  updated_at    timestamptz default now(),
+  deleted_at    timestamptz
+);
 
-model LotFlash {
-  id               String    @id @default(cuid())
-  slug             String    @unique
-  nom              String
-  phraseAccroche   String?
-  description      String?
-  prixMin          Float?
-  prixMax          Float?
-  caracteristiques Json?
-  informations     Json?
-  options          Json?
-  images           Json?     // [{url: string, legende: string}] — galerie ordonnée avec légende
-  enStock          Boolean   @default(true)
-  datePublication  DateTime
-  dateExpiration   DateTime
-  jourSemaine      JourFlash // MARDI ou JEUDI
-  published        Boolean   @default(true)
-  created_at       DateTime  @default(now())
-  updated_at       DateTime  @updatedAt
-  deleted_at       DateTime?
-}
+-- Produits individuels
+create table produit (
+  id               uuid primary key default gen_random_uuid(),
+  slug             text unique not null,
+  nom              text not null,
+  categorie_id     uuid references categorie(id),
+  phrase_accroche  text,
+  description      text,
+  prix_min         numeric,
+  prix_max         numeric,
+  caracteristiques jsonb,  -- [{label: string, valeur: string}]
+  informations     jsonb,  -- [string]
+  options          jsonb,  -- [{label, sousOptions: [{label}]}]
+  image            text,   -- URL unique Supabase Storage
+  en_stock         boolean default true,
+  ordre            integer default 0,
+  published        boolean default true,
+  created_at       timestamptz default now(),
+  updated_at       timestamptz default now(),
+  deleted_at       timestamptz
+);
 
-enum JourFlash {
-  MARDI
-  JEUDI
-}
+-- Lots pérennes
+create table lot_perenne (
+  id               uuid primary key default gen_random_uuid(),
+  slug             text unique not null,
+  nom              text not null,
+  phrase_accroche  text,
+  description      text,
+  composition      text,
+  prix_min         numeric,
+  prix_max         numeric,
+  caracteristiques jsonb,
+  informations     jsonb,
+  options          jsonb,
+  images           jsonb,  -- [{url: string, legende: string}] galerie ordonnée
+  en_stock         boolean default true,
+  mise_en_avant    boolean default false,
+  ordre            integer default 0,
+  published        boolean default true,
+  created_at       timestamptz default now(),
+  updated_at       timestamptz default now(),
+  deleted_at       timestamptz
+);
 
-model Commande {
-  id              String         @id @default(cuid())
-  numero          String         @unique // Format : SAB-YYYY-XXXX
-  statut          StatutCommande @default(NOUVELLE)
-  produits        Json           // snapshot des produits commandés
-  sousTotal       Float
-  total           Float
-  nom             String
-  prenom          String
-  ville           String
-  telephone       String
-  email           String
-  commentaire     String?
-  dateRetrait     DateTime
-  heureRetrait    String
-  created_at      DateTime       @default(now())
-  updated_at      DateTime       @updatedAt
-  deleted_at      DateTime?
-}
+-- Lots de saison
+create table lot_saison (
+  id               uuid primary key default gen_random_uuid(),
+  slug             text unique not null,
+  nom              text not null,
+  phrase_accroche  text,
+  description      text,
+  composition      text,
+  prix_min         numeric,
+  prix_max         numeric,
+  caracteristiques jsonb,
+  informations     jsonb,
+  options          jsonb,
+  images           jsonb,  -- [{url: string, legende: string}] galerie ordonnée
+  en_stock         boolean default true,
+  date_debut       timestamptz,
+  date_fin         timestamptz,
+  published        boolean default true,
+  created_at       timestamptz default now(),
+  updated_at       timestamptz default now(),
+  deleted_at       timestamptz
+);
 
-enum StatutCommande {
-  NOUVELLE
-  CONFIRMEE
-  PRETE
-  RETIREE
-}
+-- Lots flash
+create table lot_flash (
+  id               uuid primary key default gen_random_uuid(),
+  slug             text unique not null,
+  nom              text not null,
+  phrase_accroche  text,
+  description      text,
+  prix_min         numeric,
+  prix_max         numeric,
+  caracteristiques jsonb,
+  informations     jsonb,
+  options          jsonb,
+  images           jsonb,  -- [{url: string, legende: string}] galerie ordonnée
+  en_stock         boolean default true,
+  date_publication timestamptz not null,
+  date_expiration  timestamptz not null,
+  jour_semaine     jour_flash not null,
+  published        boolean default true,
+  created_at       timestamptz default now(),
+  updated_at       timestamptz default now(),
+  deleted_at       timestamptz
+);
 
-model MessageContact {
-  id          String          @id @default(cuid())
-  type        TypeMessage
-  nom         String
-  prenom      String
-  ville       String
-  telephone   String
-  email       String
-  commentaire String?
-  lu          Boolean         @default(false)
-  created_at  DateTime        @default(now())
-  updated_at  DateTime        @updatedAt
-  deleted_at  DateTime?
-}
+-- Commandes click & collect
+create table commande (
+  id            uuid primary key default gen_random_uuid(),
+  numero        text unique not null,  -- format SAB-YYYY-XXXX
+  statut        statut_commande default 'NOUVELLE',
+  produits      jsonb not null,        -- snapshot des produits commandés
+  sous_total    numeric not null,
+  total         numeric not null,
+  nom           text not null,
+  prenom        text not null,
+  ville         text not null,
+  telephone     text not null,
+  email         text not null,
+  commentaire   text,
+  date_retrait  timestamptz not null,
+  heure_retrait text not null,
+  created_at    timestamptz default now(),
+  updated_at    timestamptz default now(),
+  deleted_at    timestamptz
+);
 
-enum TypeMessage {
-  TRAITEUR
-  MENU_DU_MOMENT
-  SUGGESTIONS_FETES
-}
+-- Messages formulaires de contact
+create table message_contact (
+  id          uuid primary key default gen_random_uuid(),
+  type        type_message not null,
+  nom         text not null,
+  prenom      text not null,
+  ville       text not null,
+  telephone   text not null,
+  email       text not null,
+  commentaire text,
+  lu          boolean default false,
+  created_at  timestamptz default now(),
+  updated_at  timestamptz default now(),
+  deleted_at  timestamptz
+);
 
-model ProduitTraiteur {
-  id          String    @id @default(cuid())
-  image       String?   // URL unique Supabase Storage
-  titre       String
-  prix        String?   // ex: "28€/kg" — texte libre
-  ordre       Int       @default(0)
-  published   Boolean   @default(true)
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @updatedAt
-  deleted_at  DateTime?
-}
+-- Produits traiteur (blocs image + titre + prix)
+create table produit_traiteur (
+  id         uuid primary key default gen_random_uuid(),
+  image      text,
+  titre      text not null,
+  prix       text,  -- texte libre ex: "28€/kg"
+  ordre      integer default 0,
+  published  boolean default true,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now(),
+  deleted_at timestamptz
+);
 
-model MenuDuMoment {
-  id           String    @id @default(cuid())
-  titre        String
-  accroche     String?
-  contenu      String?   // contenu riche via éditeur (HTML)
-  images       Json?     // [{url: string, legende: string}] — galerie ordonnée avec légende
-  confirmation String?   // texte affiché post-formulaire
-  published    Boolean   @default(false)
-  created_at   DateTime  @default(now())
-  updated_at   DateTime  @updatedAt
-  deleted_at   DateTime?
-}
+-- Menus du moment (plusieurs entrées, une seule active)
+create table menu_du_moment (
+  id           uuid primary key default gen_random_uuid(),
+  titre        text not null,
+  accroche     text,
+  contenu      text,   -- HTML via éditeur riche
+  images       jsonb,  -- [{url: string, legende: string}] galerie ordonnée
+  confirmation text,   -- texte post-formulaire
+  published    boolean default false,
+  created_at   timestamptz default now(),
+  updated_at   timestamptz default now(),
+  deleted_at   timestamptz
+);
 
-model SuggestionsFetes {
-  id           String    @id @default(cuid())
-  titre        String
-  accroche     String?
-  contenu      String?   // contenu riche via éditeur (HTML)
-  images       Json?     // [{url: string, legende: string}] — galerie ordonnée avec légende
-  confirmation String?   // texte affiché post-formulaire
-  published    Boolean   @default(false)
-  created_at   DateTime  @default(now())
-  updated_at   DateTime  @updatedAt
-  deleted_at   DateTime?
-}
-  id          String    @id @default(cuid())
-  nom         String
-  description String?
-  image       String?
-  lien        String?
-  ordre       Int       @default(0)
-  published   Boolean   @default(true)
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @updatedAt
-  deleted_at  DateTime?
-}
+-- Suggestions des fêtes (plusieurs entrées, une seule active)
+create table suggestions_fetes (
+  id           uuid primary key default gen_random_uuid(),
+  titre        text not null,
+  accroche     text,
+  contenu      text,   -- HTML via éditeur riche
+  images       jsonb,  -- [{url: string, legende: string}] galerie ordonnée
+  confirmation text,   -- texte post-formulaire
+  published    boolean default false,
+  created_at   timestamptz default now(),
+  updated_at   timestamptz default now(),
+  deleted_at   timestamptz
+);
 
-model FaqItem {
-  id        String    @id @default(cuid())
-  question  String
-  reponse   String
-  ordre     Int       @default(0)
-  published Boolean   @default(true)
-  created_at DateTime @default(now())
-  updated_at DateTime @updatedAt
-  deleted_at DateTime?
-}
+-- Partenaires
+create table partenaire (
+  id          uuid primary key default gen_random_uuid(),
+  nom         text not null,
+  description text,
+  image       text,
+  lien        text,
+  ordre       integer default 0,
+  published   boolean default true,
+  created_at  timestamptz default now(),
+  updated_at  timestamptz default now(),
+  deleted_at  timestamptz
+);
 
-model Redirection {
-  id          String   @id @default(cuid())
-  ancienneUrl String   @unique
-  nouvelleUrl String
-  created_at  DateTime @default(now())
-}
+-- FAQ
+create table faq_item (
+  id         uuid primary key default gen_random_uuid(),
+  question   text not null,
+  reponse    text not null,
+  ordre      integer default 0,
+  published  boolean default true,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now(),
+  deleted_at timestamptz
+);
 
-model AdminUser {
-  id         String    @id @default(cuid())
-  email      String    @unique
-  password   String    // hashé bcrypt
-  nom        String?
-  actif      Boolean   @default(true)
-  lastLogin  DateTime?
-  created_at DateTime  @default(now())
-  updated_at DateTime  @updatedAt
-}
+-- Redirections 301
+create table redirection (
+  id           uuid primary key default gen_random_uuid(),
+  ancienne_url text unique not null,
+  nouvelle_url text not null,
+  created_at   timestamptz default now()
+);
 
-model Parametre {
-  id        String   @id @default(cuid())
-  cle       String   @unique
-  valeur    String
-  updated_at DateTime @updatedAt
-}
+-- Paramètres globaux du site
+create table parametre (
+  id         uuid primary key default gen_random_uuid(),
+  cle        text unique not null,
+  valeur     text not null,
+  updated_at timestamptz default now()
+);
+
+-- Trigger updated_at automatique sur toutes les tables
+create or replace function update_updated_at()
+returns trigger as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$ language plpgsql;
+
+-- Appliquer le trigger sur toutes les tables concernées
+create trigger set_updated_at before update on categorie for each row execute function update_updated_at();
+create trigger set_updated_at before update on produit for each row execute function update_updated_at();
+create trigger set_updated_at before update on lot_perenne for each row execute function update_updated_at();
+create trigger set_updated_at before update on lot_saison for each row execute function update_updated_at();
+create trigger set_updated_at before update on lot_flash for each row execute function update_updated_at();
+create trigger set_updated_at before update on commande for each row execute function update_updated_at();
+create trigger set_updated_at before update on message_contact for each row execute function update_updated_at();
+create trigger set_updated_at before update on produit_traiteur for each row execute function update_updated_at();
+create trigger set_updated_at before update on menu_du_moment for each row execute function update_updated_at();
+create trigger set_updated_at before update on suggestions_fetes for each row execute function update_updated_at();
+create trigger set_updated_at before update on partenaire for each row execute function update_updated_at();
+create trigger set_updated_at before update on faq_item for each row execute function update_updated_at();
+create trigger set_updated_at before update on parametre for each row execute function update_updated_at();
 ```
+
+### Note sur l'authentification admin
+Les comptes admin sont gérés directement par **Supabase Auth** — pas de table `admin_user` manuelle. La création des comptes se fait depuis le dashboard Supabase → Authentication → Users.
+
+### Note sur les migrations
+- Toutes les migrations dans `/supabase/migrations/`
+- Créer une migration : `supabase migration new nom_de_la_migration`
+- Appliquer : `supabase db push`
+- Générer les types : `supabase gen types typescript --local > types/supabase.ts`
 
 ### Table Parametre — clés prévues
 ```
@@ -548,12 +580,12 @@ L'envoi d'email ne doit jamais bloquer la soumission du formulaire. Si Resend é
 ## 7. Sécurité
 
 ### Authentification admin
-- NextAuth v5 avec credentials (email + mot de passe hashé bcrypt)
+- **Supabase Auth uniquement** — NextAuth v5 interdit dans ce projet
+- Email + mot de passe via Supabase Auth
+- Sessions gérées nativement par Supabase SSR
 - URL admin non devinable : `/gestion/`
-- Rate limiting : 5 tentatives de connexion échouées → blocage 15 minutes
-- Sessions JWT en cookie `httpOnly`, jamais en localStorage
-- Déconnexion automatique après 2h d'inactivité
-- Déconnexion manuelle invalide la session côté serveur
+- Rate limiting via Supabase Auth settings
+- Déconnexion automatique après inactivité
 - Rôle vérifié côté serveur sur chaque route protégée (middleware)
 - Pages admin exclues du crawl (`noindex`, hors sitemap)
 
@@ -674,10 +706,19 @@ L'envoi d'email ne doit jamais bloquer la soumission du formulaire. Si Resend é
 
 ## 10. Migration depuis le site actuel
 
+### Principe fondamental — règle absolue
+**Le nouveau schéma dicte la migration, jamais l'inverse.**
+
+- La migration s'adapte strictement au modèle cible défini en section 4
+- Aucune décision de structure admin ou de schéma de données ne doit être dictée par l'ancien export WooCommerce
+- Les données sources doivent être nettoyées, transformées et filtrées pour correspondre au nouveau modèle
+- Tout cas ambigu ou non conforme doit être isolé dans un fichier séparé pour traitement manuel
+- Si une donnée WooCommerce ne correspond à aucun champ du nouveau schéma → elle est ignorée, pas le schéma qui s'adapte
+
 ### Données à migrer
-- Tous les produits WooCommerce → table `Produit`
-- Toutes les catégories → table `Categorie`
-- Tous les lots (actuellement dans la catégorie "lots") → table `LotPerenne`
+- Tous les produits WooCommerce → table `produit`
+- Toutes les catégories → table `categorie`
+- Tous les lots (actuellement dans la catégorie "lots") → table `lot_perenne`
 - Toutes les images → Supabase Storage (avec conversion WebP)
 
 ### Méthode
@@ -685,11 +726,11 @@ L'envoi d'email ne doit jamais bloquer la soumission du formulaire. Si Resend é
 2. Récupération des images via FTP (`/wp-content/uploads/`)
 3. Script d'import Node.js qui :
    - Lit le CSV WooCommerce
-   - Mappe les champs vers le schéma Prisma
+   - Mappe les champs vers le schéma SQL Supabase (BRIEF.md section 4)
    - Génère les slugs depuis les noms
    - Convertit les images en WebP via sharp
    - Upload les images dans Supabase Storage
-   - Insère les données en base via Prisma
+   - Insère les données en base via le client Supabase JS
 4. Import de la table de redirections 301 depuis l'audit Excel
 
 ### Redirections 301 prioritaires
@@ -760,9 +801,6 @@ feat/* → Branches feature — preview deployment automatique sur PR
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
-DATABASE_URL=
-NEXTAUTH_SECRET=
-NEXTAUTH_URL=
 RESEND_API_KEY=
 NEXT_PUBLIC_SITE_URL=
 ```

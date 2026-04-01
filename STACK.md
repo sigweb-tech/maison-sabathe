@@ -12,8 +12,7 @@
 | Framework | Next.js 14+ App Router | TypeScript strict |
 | Style | Tailwind CSS + shadcn/ui | Mobile first |
 | Base de données | Supabase (PostgreSQL) | RLS activé |
-| ORM | Prisma | Migrations versionnées |
-| Authentification | NextAuth v5 | Admin uniquement |
+| Authentification | Supabase Auth | Admin uniquement |
 | Emails | Resend + React Email | 4 templates |
 | Stockage médias | Supabase Storage | WebP via sharp |
 | Déploiement | Vercel | Preview deployments |
@@ -21,7 +20,9 @@
 
 **Stripe non utilisé** — paiement en magasin uniquement.
 **Cloudinary non utilisé** — Supabase Storage + sharp suffisants.
-**Clerk non utilisé** — NextAuth v5 plus adapté (quelques admins seulement).
+**Clerk non utilisé** — Supabase Auth suffisant.
+**NextAuth v5 non utilisé** — Supabase Auth intégré nativement.
+**Prisma non utilisé** — Supabase client JS suffisant pour ce projet.
 
 ---
 
@@ -51,34 +52,82 @@ npx shadcn-ui@latest add button input form dialog table badge switch
 
 ---
 
-## 3. Supabase + Prisma
+## 3. Supabase
 
 ```bash
-npm install @prisma/client prisma
-npx prisma init
+npm install @supabase/supabase-js @supabase/ssr
+npm install supabase --save-dev
 ```
 
-- Schéma complet dans `BRIEF.md` section 4
+**⚠️ PRISMA EST INTERDIT — toutes les interactions BDD passent uniquement par le client Supabase JS**
+
+- Migrations via la CLI Supabase (`supabase migration new`)
+- Types TypeScript générés via `supabase gen types typescript --local > types/supabase.ts`
 - Soft deletes (`deleted_at`) sur toutes les entités importantes
 - RLS activé et testé sur toutes les tables
-- UUIDs/CUIDs pour les IDs exposés publiquement
+- Policies RLS par opération (SELECT, INSERT, UPDATE, DELETE)
 - `created_at` + `updated_at` sur toutes les tables
+- UUIDs via `gen_random_uuid()` pour les IDs exposés publiquement
 - Jamais de modification manuelle en production
+
+```typescript
+// lib/supabase.ts — client côté serveur (service role)
+import { createClient } from '@supabase/supabase-js'
+import type { Database } from '@/types/supabase'
+
+export const supabase = createClient<Database>(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!
+)
+
+// lib/supabase-browser.ts — client côté navigateur (anon key)
+import { createBrowserClient } from '@supabase/ssr'
+import type { Database } from '@/types/supabase'
+
+export const createSupabaseBrowserClient = () =>
+  createBrowserClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+```
 
 ---
 
-## 4. NextAuth v5
+## 4. Supabase Auth
 
-```bash
-npm install next-auth@beta
-```
+**⚠️ NextAuth v5 est INTERDIT — l'authentification passe uniquement par Supabase Auth**
 
 - Auth admin uniquement (pas de compte client)
-- Credentials provider (email + mot de passe bcrypt)
-- Sessions JWT en cookie `httpOnly`
+- Email + mot de passe via Supabase Auth
+- Sessions gérées nativement par le client Supabase SSR
 - Middleware de protection sur toutes les routes `/gestion/*`
-- Rate limiting : 5 échecs → blocage 15 minutes
-- Déconnexion auto après 2h d'inactivité
+- Rate limiting : 5 échecs → blocage via Supabase Auth settings
+- Déconnexion auto après inactivité configurable
+
+```typescript
+// middleware.ts
+import { createServerClient } from '@supabase/ssr'
+import { NextResponse, type NextRequest } from 'next/server'
+
+export async function middleware(request: NextRequest) {
+  const response = NextResponse.next()
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { cookies: { /* cookie handlers */ } }
+  )
+  const { data: { session } } = await supabase.auth.getSession()
+
+  if (request.nextUrl.pathname.startsWith('/gestion') && !session) {
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
+  return response
+}
+
+export const config = {
+  matcher: ['/gestion/:path*']
+}
+```
 
 ---
 
@@ -195,23 +244,25 @@ NEXT_PUBLIC_SITE_URL=
 │   └── features/           Composants métier
 ├── emails/                 Templates React Email (4 templates)
 ├── lib/
-│   ├── supabase.ts
-│   ├── prisma.ts
+│   ├── supabase.ts         Client Supabase serveur (service role)
+│   ├── supabase-browser.ts Client Supabase navigateur (anon key)
 │   ├── resend.ts
 │   └── utils.ts
-├── prisma/
-│   ├── schema.prisma       Schéma complet dans BRIEF.md section 4
-│   └── migrations/
-├── public/                 Assets statiques
+├── supabase/
+│   └── migrations/         Migrations SQL versionnées
+├── public/                 Assets statiques (logo, favicon, icônes)
 ├── skills/                 Documentation tâches récurrentes
-├── types/                  Types TypeScript globaux
-├── BRIEF.md                Cahier des charges complet
-├── CLAUDE.md               Règles permanentes pour Claude Code
-├── STACK.md                Ce fichier
-├── CONTEXT.md              Conventions et décisions
-├── BACKLOG.md              Checklist de lancement + évolutions
-├── CHANGELOG.md            Historique des modifications
-└── ANOMALIES.md            Template signalement de bugs
+├── types/
+│   ├── supabase.ts         Types générés par Supabase CLI
+│   └── index.ts            Types TypeScript globaux
+├── BRIEF.md
+├── CLAUDE.md
+├── STACK.md
+├── CONTEXT.md
+├── BACKLOG.md
+├── CHANGELOG.md
+├── ANOMALIES.md
+└── DESIGN.md
 ```
 
 ---

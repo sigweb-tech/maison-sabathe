@@ -24,7 +24,7 @@ app/(admin)/gestion/partenaires/
 ```typescript
 // app/(admin)/gestion/partenaires/actions.ts
 'use server'
-import { prisma } from '@/lib/prisma'
+import { supabase } from '@/lib/supabase'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'

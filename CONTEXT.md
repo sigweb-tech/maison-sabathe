@@ -37,8 +37,8 @@
 
 ## Décisions d'architecture
 
-### Pourquoi NextAuth v5 plutôt que Clerk
-Clerk est surdimensionné pour un admin avec 2-3 utilisateurs maximum. NextAuth v5 est open source, sans coût, et donne un contrôle total sur les sessions. La complexité de configuration est acceptable pour ce projet.
+### Pourquoi Supabase Auth plutôt que NextAuth v5
+NextAuth v5 est retiré au profit de Supabase Auth. Puisqu'on utilise déjà Supabase pour la base de données et le storage, autant centraliser aussi l'authentification. Supabase Auth s'intègre nativement avec le RLS — les policies peuvent utiliser `auth.uid()` directement. Moins de dépendances, moins de configuration, cohérence totale de la stack.
 
 ### Pourquoi Supabase Storage + sharp plutôt que Cloudinary
 Le volume d'images est maîtrisable avec la conversion WebP (facteur ~4-5 de compression). Cloudinary apporterait des fonctionnalités inutiles ici et une dépendance externe supplémentaire. Si le stockage devient un problème, le passage au plan Supabase Pro (25 Go) est la première option.
@@ -70,13 +70,6 @@ L'architecture nouvelle sépare intentionnellement les produits des lots. Conser
 NEXT_PUBLIC_SUPABASE_URL=           # URL publique Supabase
 NEXT_PUBLIC_SUPABASE_ANON_KEY=      # Clé anon publique
 SUPABASE_SERVICE_ROLE_KEY=          # Clé service — côté serveur uniquement
-
-# Prisma
-DATABASE_URL=                        # URL PostgreSQL Supabase
-
-# NextAuth
-NEXTAUTH_SECRET=                     # Secret JWT — générer avec openssl rand -base64 32
-NEXTAUTH_URL=                        # URL du site (https://maisonsabathe.fr en prod)
 
 # Resend
 RESEND_API_KEY=                      # Clé API Resend

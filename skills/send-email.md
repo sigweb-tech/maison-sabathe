@@ -51,7 +51,7 @@ export const resend = new Resend(process.env.RESEND_API_KEY)
 ```typescript
 // lib/send-email.ts
 import { resend } from '@/lib/resend'
-import { prisma } from '@/lib/prisma'
+import { supabase } from '@/lib/supabase'
 import type { ReactElement } from 'react'
 
 interface SendEmailOptions {
@@ -62,9 +62,12 @@ interface SendEmailOptions {
 
 export async function sendEmail({ to, subject, template }: SendEmailOptions): Promise<void> {
   // Récupérer l'expéditeur depuis les paramètres
-  const expediteurParam = await prisma.parametre.findUnique({
-    where: { cle: 'email_expediteur' }
-  })
+  const { data: expediteurParam } = await supabase
+    .from('parametre')
+    .select('valeur')
+    .eq('cle', 'email_expediteur')
+    .single()
+
   const from = expediteurParam?.valeur ?? 'Maison Sabathé <noreply@maisonsabathe.fr>'
 
   try {
@@ -173,9 +176,12 @@ export async function submitCommande(formData: FormData) {
   const commande = await prisma.commande.create({ data: { ... } })
 
   // 3. Récupérer l'email boucherie depuis les paramètres
-  const emailBoucherieParam = await prisma.parametre.findUnique({
-    where: { cle: 'commande_email_boucherie' }
-  })
+  const { data: emailBoucherieParam } = await supabase
+    .from('parametre')
+    .select('valeur')
+    .eq('cle', 'commande_email_boucherie')
+    .single()
+
   const emailsBoucherie = emailBoucherieParam?.valeur.split(',') ?? []
 
   // 4. Envoyer les emails — non bloquant

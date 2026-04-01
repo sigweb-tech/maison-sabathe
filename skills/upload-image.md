@@ -23,7 +23,7 @@
 ```typescript
 // lib/upload-image.ts
 import sharp from 'sharp'
-import { createClient } from '@/lib/supabase-server'
+import { supabase } from '@/lib/supabase'
 
 type ImageType = 'produit' | 'categorie' | 'lot-perenne' | 'lot-saison' | 'lot-flash' | 'partenaire' | 'hero' | 'page'
 
@@ -55,7 +55,6 @@ export async function uploadImage(
     const path = `${type}s/${filename}`
 
     // 4. Upload Supabase Storage
-    const supabase = createClient()
     const { error: uploadError } = await supabase.storage
       .from('images')
       .upload(path, webpBuffer, {
@@ -84,7 +83,6 @@ export async function uploadImage(
 ```typescript
 export async function deleteImage(url: string): Promise<void> {
   try {
-    const supabase = createClient()
     // Extraire le path depuis l'URL publique
     const path = url.split('/storage/v1/object/public/images/')[1]
     if (!path) return

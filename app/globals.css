@@ -1,0 +1,177 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Fond blanc cassé comme fond général — jamais blanc pur */
+    --background: 30 33% 97%;       /* #F9F5F0 blanc cassé */
+    --foreground: 0 0% 10%;         /* #1A1A1A charbon */
+
+    --card: 0 0% 100%;              /* #FFFFFF blanc pour cartes */
+    --card-foreground: 0 0% 10%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 10%;
+
+    --primary: 28 45% 59%;          /* #C4976A beige doré */
+    --primary-foreground: 0 0% 10%; /* texte sombre sur beige */
+
+    --secondary: 30 23% 90%;        /* #E8E0D5 beige clair */
+    --secondary-foreground: 0 0% 10%;
+
+    --muted: 30 23% 90%;
+    --muted-foreground: 20 8% 40%;  /* #6B6560 gris chaud */
+
+    --accent: 28 45% 59%;
+    --accent-foreground: 0 0% 10%;
+
+    --destructive: 4 65% 47%;       /* #C0392B rouge sobre */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 30 28% 86%;           /* #E8E0D5 beige clair */
+    --input: 30 28% 86%;
+    --ring: 28 45% 59%;             /* beige doré pour focus */
+
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    /* Mode sombre non utilisé sur ce projet — header/footer sombres gérés via classes Tailwind */
+    --background: 0 0% 10%;
+    --foreground: 30 33% 97%;
+    --card: 0 0% 13%;
+    --card-foreground: 30 33% 97%;
+    --popover: 0 0% 13%;
+    --popover-foreground: 30 33% 97%;
+    --primary: 28 45% 59%;
+    --primary-foreground: 0 0% 10%;
+    --secondary: 0 0% 17%;
+    --secondary-foreground: 30 33% 97%;
+    --muted: 0 0% 17%;
+    --muted-foreground: 30 28% 70%;
+    --accent: 0 0% 17%;
+    --accent-foreground: 30 33% 97%;
+    --destructive: 4 65% 47%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 17%;
+    --input: 0 0% 17%;
+    --ring: 28 45% 59%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-blanc-casse text-charbon font-inter antialiased;
+    line-height: 1.6;
+  }
+
+  h1, h2, h3 {
+    @apply font-playfair;
+  }
+
+  h1 {
+    @apply text-h1;
+  }
+
+  h2 {
+    @apply text-h2;
+  }
+
+  h3 {
+    @apply text-h3;
+  }
+}
+
+@layer components {
+  /* Bouton primaire Maison Sabathé */
+  .btn-primary {
+    @apply inline-flex items-center justify-center px-6 py-3 bg-beige-dore text-charbon font-inter text-sm font-medium rounded-btn hover:bg-beige-dore-hover transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  /* Bouton secondaire */
+  .btn-secondary {
+    @apply inline-flex items-center justify-center px-6 py-3 bg-transparent border border-charbon text-charbon font-inter text-sm font-medium rounded-btn hover:bg-charbon hover:text-white transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  /* Badge rupture de stock */
+  .badge-rupture {
+    @apply inline-flex items-center px-2 py-1 text-xs font-medium font-inter text-rouge-sobre bg-rouge-fond rounded-btn;
+  }
+
+  /* Container page */
+  .page-container {
+    @apply max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-12;
+  }
+
+  /* Section spacing */
+  .section-spacing {
+    @apply py-12 md:py-20;
+  }
+
+  /* Sections alternées avec dégradé doré → charbon */
+  .section-gold {
+    background: linear-gradient(135deg, #C4976A 0%, #1a1a1a 75%);
+  }
+
+  /* Dégradé inversé : charbon → doré */
+  .section-gold-reverse {
+    background: linear-gradient(135deg, #1a1a1a 0%, #C4976A 75%);
+  }
+
+  /* Éditeur riche (Tiptap) — zone de saisie admin */
+  .rich-editor-content {
+    @apply outline-none;
+  }
+  .rich-editor-content p {
+    @apply mb-3;
+  }
+  .rich-editor-content p:last-child {
+    @apply mb-0;
+  }
+  .rich-editor-content strong {
+    @apply font-bold;
+  }
+  .rich-editor-content em {
+    @apply italic;
+  }
+  .rich-editor-content u {
+    @apply underline;
+  }
+
+  /* Rendu HTML riche côté front-office */
+  .rich-content p {
+    @apply mb-4;
+  }
+  .rich-content p:last-child {
+    @apply mb-0;
+  }
+  .rich-content strong {
+    @apply font-bold;
+  }
+  .rich-content em {
+    @apply italic;
+  }
+  .rich-content u {
+    @apply underline;
+  }
+  .rich-content h2 {
+    @apply font-playfair text-xl font-bold text-charbon mt-8 mb-3;
+  }
+  .rich-content h3 {
+    @apply font-playfair text-lg font-bold text-charbon mt-6 mb-2;
+  }
+  .rich-content ul {
+    @apply list-disc pl-5 mb-4 space-y-1;
+  }
+  .rich-content ol {
+    @apply list-decimal pl-5 mb-4 space-y-1;
+  }
+  .rich-content li {
+    @apply font-inter;
+  }
+}

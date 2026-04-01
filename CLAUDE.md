@@ -17,8 +17,7 @@ Refonte complète avec back-office 100% administrable.
 
 - Next.js 14+ App Router + TypeScript strict
 - Tailwind CSS + shadcn/ui
-- Supabase + Prisma
-- NextAuth v5 (auth admin uniquement)
+- Supabase (base de données + storage + auth)
 - Resend + React Email
 - Supabase Storage + sharp (images WebP)
 - Vercel
@@ -36,9 +35,16 @@ Refonte complète avec back-office 100% administrable.
 - Soft delete (`deleted_at`) sur toutes les entités importantes — jamais de suppression définitive en production
 - UUIDs/CUIDs pour tous les IDs exposés dans les URLs
 
-### Sécurité
+### Authentification admin
+- **Supabase Auth uniquement** — NextAuth v5 est interdit dans ce projet
+- Sessions gérées nativement par Supabase Auth
+- Middleware de protection sur toutes les routes `/gestion/*`
 - Rôle admin vérifié côté serveur à chaque requête protégée
 - Jamais de token ou donnée sensible en localStorage
+- Rate limiting sur la route de connexion
+- Déconnexion automatique après inactivité
+
+### Sécurité générale
 - Honeypot sur tous les formulaires publics
 - Rate limiting sur tous les endpoints publics
 - Jamais de détails techniques exposés au client en cas d'erreur
@@ -54,9 +60,13 @@ Refonte complète avec back-office 100% administrable.
 - Erreur Resend → loggée côté serveur, pas exposée au client
 
 ### Base de données
+- **Prisma est STRICTEMENT INTERDIT dans ce projet**
+- **Toute interaction avec la base de données doit passer UNIQUEMENT par le client Supabase**
 - Jamais modifier la BDD à la main en production
-- Toujours versionner les migrations Prisma
+- Utiliser la CLI Supabase pour les migrations (`supabase migration new`)
 - RLS Supabase activé et testé sur toutes les tables
+- Toujours inclure `deleted_at` pour les soft deletes
+- Toujours inclure `created_at` et `updated_at` sur toutes les tables
 
 ---
 
@@ -66,7 +76,7 @@ Refonte complète avec back-office 100% administrable.
 - Composants React : PascalCase (`ProductCard.tsx`)
 - Fonctions et variables : camelCase (`getProductBySlug`)
 - Fichiers (hors composants) : kebab-case (`product-card.tsx`)
-- Tables Prisma : PascalCase singulier (`Produit`, `LotFlash`)
+- Tables Supabase : snake_case singulier (`produit`, `lot_flash`)
 - Clés de paramètres : snake_case (`hero_titre`)
 
 ### Structure des dossiers
@@ -80,10 +90,10 @@ Refonte complète avec back-office 100% administrable.
   /layout/            Header, Footer, Nav
   /features/          Composants métier
 /emails/              Templates React Email
-/lib/                 Clients (supabase, prisma, resend)
+/lib/                 Clients (supabase, resend, utils)
 /types/               Types TypeScript globaux
 /skills/              Documentation des tâches récurrentes
-/prisma/              Schéma et migrations
+/supabase/            Migrations et types générés
 ```
 
 ### Patterns à respecter

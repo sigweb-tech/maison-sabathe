@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+
+# Environment
+.env.local
+.env*.local
+
+# TypeScript
+tsconfig.tsbuildinfo
+
+# Migration outputs & data sources
+data/migration/woocommerce/output/
+data/migration/woocommerce/wc-products.csv
+
+# Claude Code settings (contient des permissions avec clés API)
+.claude/

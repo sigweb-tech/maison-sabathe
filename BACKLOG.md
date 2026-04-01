@@ -101,13 +101,20 @@
 
 ## Phase 6 — Migration données
 
-- [ ] Export CSV produits WooCommerce
-- [ ] Récupération images via FTP
-- [ ] Script d'import produits (CSV → Prisma + WebP)
-- [ ] Script d'import catégories
-- [ ] Script d'import lots pérennes
-- [ ] Import table redirections 301 (depuis audit Excel)
-- [ ] Vérification de la migration (échantillon de produits)
+> **Règle absolue** : le nouveau schéma dicte la migration, jamais l'inverse.
+> Les données WooCommerce doivent être adaptées au modèle cible — pas le contraire.
+> Tout cas ambigu est isolé dans un fichier séparé pour traitement manuel.
+
+- [ ] Export CSV produits WooCommerce (déjà fait)
+- [ ] Récupération images via FTP (`/wp-content/uploads/`)
+- [ ] Analyse et nettoyage du CSV (prix, encodage, doublons, variations)
+- [ ] Script d'import catégories (CSV → table `categorie` via Supabase JS)
+- [ ] Script d'import produits simples (CSV → table `produit` via Supabase JS + WebP)
+- [ ] Script d'import lots pérennes (catégorie "Lots" → table `lot_perenne` via Supabase JS)
+- [ ] Isolation des cas ambigus (produits variables, catégorie Festivités) → fichier manuel
+- [ ] Import images (téléchargement URLs WooCommerce → conversion WebP → Supabase Storage)
+- [ ] Import table redirections 301 (depuis audit Excel → table `redirection`)
+- [ ] Vérification de la migration (échantillon de produits, catégories, images)
 
 ---
 

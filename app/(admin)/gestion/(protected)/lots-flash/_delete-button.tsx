@@ -1,0 +1,31 @@
+'use client'
+
+import { useTransition } from 'react'
+import { deleteLotFlash } from './actions'
+
+type Props = {
+  id: string
+  nom: string
+}
+
+export function DeleteLotFlashButton({ id, nom }: Props) {
+  const [isPending, startTransition] = useTransition()
+
+  function handleClick() {
+    if (!confirm(`Supprimer « ${nom} » ? Cette action est irréversible.`)) return
+    startTransition(async () => {
+      await deleteLotFlash(id)
+    })
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      disabled={isPending}
+      className="text-xs font-inter text-rouge-sobre hover:opacity-70 transition-opacity disabled:opacity-40"
+    >
+      {isPending ? 'Suppression…' : 'Supprimer'}
+    </button>
+  )
+}
